@@ -1,36 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
+import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'package:flutter_accessibility_service/flutter_accessibility_service.dart';
-import 'services/clicker_service.dart';
+import 'models/app_settings.dart';
+import 'widgets/floating_bar.dart';
 
 void main() {
   runApp(
-    MultiProvider(
-      providers: [
-        Provider(create: (_) => ClickerService()),
-        ChangeNotifierProvider(create: (_) => AppState()),
-      ],
+    ChangeNotifierProvider(
+      create: (_) => AppSettings(),
       child: const AutoClickerApp(),
     ),
   );
-}
-
-class AppState extends ChangeNotifier {
-  int intervalMs = 300;
-  String stopCondition = 'indefinitely'; // 'indefinitely', 'time', 'cycles'
-  bool isRunning = false;
-  bool antiDeteccion = false;
-
-  void updateInterval(int ms) {
-    intervalMs = ms;
-    notifyListeners();
-  }
-
-  void setRunning(bool running) {
-    isRunning = running;
-    notifyListeners();
-  }
 }
 
 class AutoClickerApp extends StatelessWidget {
@@ -41,53 +22,86 @@ class AutoClickerApp extends StatelessWidget {
     return MaterialApp(
       title: 'Auto Clicker',
       theme: ThemeData(primarySwatch: Colors.teal),
-      home: const HomePage(),
+      home: const SettingsHomePage(),
     );
   }
 }
 
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+class SettingsHomePage extends StatelessWidget {
+  const SettingsHomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final appState = context.watch<AppState>();
+    final settings = context.watch<AppSettings>();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Auto Clicker * (Gratis)'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.more_vert),
-            tooltip: 'Más opciones',
-            onPressed: () {},
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Auto Clicker - Configuración')),
       body: ListView(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         children: [
-          _buildModeCard(
-            context,
+          // --- MODO UN OBJETIVO ---
+          _sectionCard(
             title: 'MODO UN OBJETIVO',
-            onEnable: () => _startSingleTargetMode(context),
+            children: [
+              ListTile(
+                leading: const Icon(Icons.settings),
+                title: const Text('Configuración'),
+                onTap: () => _showClickIntervalDialog(context, settings),
+              ),
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('Instrucciones'),
+                onTap: () => _showInstructions(context),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.pink,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => _enableMode(context, settings, singleTarget: true),
+                child: Text(settings.isEnabled ? 'DESACTIVAR' : 'ACTIVAR'),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
-          _buildModeCard(
-            context,
+
+          // --- MODO VARIOS OBJETIVOS ---
+          _sectionCard(
             title: 'MODO VARIOS OBJETIVOS',
-            onEnable: () => _startMultiTargetMode(context),
-            showManageConfig: true,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.settings),
+                title: const Text('Configuración'),
+                onTap: () => _showMultiTargetSettings(context, settings),
+              ),
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('Instrucciones'),
+                onTap: () => _showInstructions(context),
+              ),
+              ListTile(
+                leading: const Icon(Icons.build),
+                title: const Text('Administrar configuraciones'),
+                onTap: () => _showManageConfigurations(context),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.pink,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => _enableMode(context, settings, singleTarget: false),
+                child: Text(settings.isEnabled ? 'DESACTIVAR' : 'ACTIVAR'),
+              ),
+            ],
           ),
-          const SizedBox(height: 24),
-          const Text(
-            'OTROS',
-            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
-          ),
+          const SizedBox(height: 16),
+
+          // --- OTROS ---
+          const Text('OTROS', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
           ListTile(
             leading: const Icon(Icons.settings),
             title: const Text('Configuración común'),
-            onTap: () => _showCommonSettings(context),
+            onTap: () => _showCommonSettings(context, settings),
           ),
           ListTile(
             leading: const Icon(Icons.help_outline),
@@ -105,64 +119,25 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildModeCard(
-    BuildContext context, {
-    required String title,
-    required VoidCallback onEnable,
-    bool showManageConfig = false,
-  }) {
-    final appState = context.watch<AppState>();
-
+  Widget _sectionCard({required String title, required List<Widget> children}) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            ListTile(
-              leading: const Icon(Icons.settings),
-              title: const Text('Configuración'),
-              dense: true,
-              onTap: () => _showSettingsDialog(context),
-            ),
-            ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: const Text('Instrucciones'),
-              dense: true,
-              onTap: () => _showInstructions(context),
-            ),
-            if (showManageConfig)
-              ListTile(
-                leading: const Icon(Icons.build),
-                title: const Text('Administrar configuraciones'),
-                dense: true,
-                onTap: () => _showManageConfigurations(context),
-              ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: appState.isRunning ? null : onEnable,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.pink,
-                  foregroundColor: Colors.white,
-                ),
-                child: Text(appState.isRunning ? 'DESACTIVAR' : 'ACTIVAR'),
-              ),
-            ),
+            const SizedBox(height: 8),
+            ...children,
           ],
         ),
       ),
     );
   }
 
-  // Diálogo de intervalo de clic traducido
-  void _showSettingsDialog(BuildContext context) {
-    final appState = context.read<AppState>();
-    final controller = TextEditingController(text: appState.intervalMs.toString());
-
+  // Diálogo: Intervalo de clic y parada
+  void _showClickIntervalDialog(BuildContext context, AppSettings settings) {
+    final controller = TextEditingController(text: settings.intervalMs.toString());
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -173,12 +148,10 @@ class HomePage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('Tiempo de intervalo entre cada clic'),
-              const SizedBox(height: 4),
               const Text(
                 'Un tiempo menor a 40 milisegundos puede congelar tu dispositivo',
                 style: TextStyle(fontSize: 12, color: Colors.orange),
               ),
-              const SizedBox(height: 16),
               TextField(
                 controller: controller,
                 keyboardType: TextInputType.number,
@@ -187,46 +160,40 @@ class HomePage extends StatelessWidget {
                   border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 16),
-              const Text(
-                'Detener después de',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
+              const SizedBox(height: 12),
+              const Text('Detener después de', style: TextStyle(fontWeight: FontWeight.bold)),
               const Text('Elige una condición para detener'),
-              RadioListTile<String>(
+              RadioListTile<int>(
                 title: const Text('Ejecutar indefinidamente'),
-                value: 'indefinitely',
-                groupValue: appState.stopCondition,
-                onChanged: (v) => appState.stopCondition = v!,
+                value: 0,
+                groupValue: settings.stopCondition,
+                onChanged: (v) => settings.stopCondition = v!,
               ),
-              RadioListTile<String>(
+              RadioListTile<int>(
                 title: const Text('Cantidad de tiempo: 00:05:00'),
-                value: 'time',
-                groupValue: appState.stopCondition,
-                onChanged: (v) => appState.stopCondition = v!,
+                value: 1,
+                groupValue: settings.stopCondition,
+                onChanged: (v) => settings.stopCondition = v!,
               ),
-              RadioListTile<String>(
+              RadioListTile<int>(
                 title: const Text('Número de ciclos: 1'),
-                value: 'cycles',
-                groupValue: appState.stopCondition,
-                onChanged: (v) => appState.stopCondition = v!,
+                value: 2,
+                groupValue: settings.stopCondition,
+                onChanged: (v) => settings.stopCondition = v!,
               ),
               CheckboxListTile(
                 title: const Text('Anti-detección'),
-                value: appState.antiDeteccion,
-                onChanged: (v) => appState.antiDeteccion = v ?? false,
+                value: settings.antiDetection,
+                onChanged: (v) => settings.antiDetection = v ?? false,
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('CANCELAR'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CANCELAR')),
           TextButton(
             onPressed: () {
-              appState.updateInterval(int.tryParse(controller.text) ?? 300);
+              settings.updateInterval(int.tryParse(controller.text) ?? 300);
               Navigator.pop(ctx);
             },
             child: const Text('GUARDAR'),
@@ -236,44 +203,40 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Future<void> _startSingleTargetMode(BuildContext context) async {
-    final appState = context.read<AppState>();
-    await _checkPermissions(context);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Modo Un Objetivo ACTIVADO (panel flotante visible)')),
+  void _showMultiTargetSettings(BuildContext context, AppSettings settings) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Modo Varios Objetivos - Configuración'),
+        content: const Text('Retardo: 300 ms\nDuración de deslizamiento: 500 ms'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CERRAR')),
+        ],
+      ),
     );
-    appState.setRunning(true);
   }
 
-  Future<void> _startMultiTargetMode(BuildContext context) async {
-    await _checkPermissions(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Modo Varios Objetivos ACTIVADO')),
+  void _showManageConfigurations(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Config 0'),
+        content: const Text('Cargar configuración\nDetener después de: Indefinidamente'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CANCELAR')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('GUARDAR')),
+        ],
+      ),
     );
-    context.read<AppState>().setRunning(true);
   }
 
-  Future<void> _checkPermissions(BuildContext context) async {
-    bool accEnabled = await FlutterAccessibilityService.isAccessibilityPermissionEnabled();
-    if (!accEnabled) {
-      await FlutterAccessibilityService.requestAccessibilityPermission();
-    }
-
-    bool overlayGranted = await FlutterScreenOverlay.isPermissionGranted();
-    if (!overlayGranted) {
-      await FlutterScreenOverlay.requestPermission();
-    }
-  }
-
-  void _showCommonSettings(BuildContext context) {
+  void _showCommonSettings(BuildContext context, AppSettings settings) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Configuración común'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
             Text('Tamaño del objetivo'),
             Slider(value: 0.5, onChanged: null),
@@ -291,10 +254,7 @@ class HomePage extends StatelessWidget {
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('CERRAR'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CERRAR')),
         ],
       ),
     );
@@ -305,44 +265,27 @@ class HomePage extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Instrucciones'),
-        content: SingleChildScrollView(
+        content: const SingleChildScrollView(
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
-              Text('▶  Para iniciar/detener el clic'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('▶ Para iniciar/detener el clic'),
               SizedBox(height: 8),
-              Text('➕  Toca para añadir un objetivo de clic'),
+              Text('➕ Toca para añadir un objetivo de clic'),
               SizedBox(height: 8),
-              Text('🎯  Arrastra el objetivo a cualquier lugar donde quieras hacer clic\n     Toca para configurar este objetivo'),
+              Text('🎯 Arrastra el objetivo a cualquier lugar\nToca para configurar este objetivo'),
               SizedBox(height: 8),
-              Text('➖  Para eliminar el último objetivo'),
+              Text('➖ Para eliminar el último objetivo'),
               SizedBox(height: 8),
-              Text('⚙  Para configurar este modo'),
+              Text('⚙ Para configurar este modo'),
               SizedBox(height: 8),
-              Text('✥  Arrastra esto para mover el panel flotante'),
+              Text('✥ Arrastra esto para mover el panel flotante'),
             ],
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('CERRAR'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showManageConfigurations(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Configuración 0'),
-        content: const Text('Cargar configuración / Detener después de...'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CANCELAR')),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('GUARDAR')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CERRAR')),
         ],
       ),
     );
@@ -353,11 +296,52 @@ class HomePage extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Solución de problemas'),
-        content: const Text('Asegúrate de tener activado el servicio de accesibilidad y el permiso de superposición.'),
+        content: const Text(
+          'Asegúrate de activar el servicio de Accesibilidad en Ajustes de Android y conceder el permiso de Superposición.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CERRAR')),
         ],
       ),
     );
+  }
+
+  // Habilitar modo y mostrar la barra flotante
+  Future<void> _enableMode(BuildContext context, AppSettings settings, {required bool singleTarget}) async {
+    // 1. Verificar permisos de accesibilidad
+    bool accEnabled = await FlutterAccessibilityService.isAccessibilityPermissionEnabled();
+    if (!accEnabled) {
+      await FlutterAccessibilityService.requestAccessibilityPermission();
+      return;
+    }
+
+    // 2. Verificar permiso de overlay
+    bool overlayGranted = await FlutterOverlayWindow.isPermission();
+    if (!overlayGranted) {
+      await FlutterOverlayWindow.requestPermission();
+      return;
+    }
+
+    // 3. Mostrar barra flotante
+    await FlutterOverlayWindow.showOverlay(
+      height: 300,
+      width: 60,
+      alignment: OverlayAlignment.centerLeft,
+      flag: OverlayFlag.defaultFlag,
+      visibility: NotificationVisibility.visibilityPublic,
+      positionGravity: PositionGravity.auto,
+      enableDrag: true,
+      overlayTitle: "Auto Clicker",
+      overlayContent: "Barra de control activa",
+    );
+
+    settings.isEnabled = true;
+    settings.notifyListeners();
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Barra flotante activada. Usa los botones para controlar.')),
+      );
+    }
   }
 }

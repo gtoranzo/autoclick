@@ -30,8 +30,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_accessibility_service: ^1.1.0 # Para simular toques (dispatchGesture)
-  flutter_screen_overlay: ^1.0.7 # Para el panel de control flotante
+  flutter_accessibility_service: ^1.2.0 # Para simular toques (dispatchGesture)
+  flutter_overlay_window: ^1.0.2 # Para el panel de control flotante
   provider: ^6.1.2 # Para gestionar el estado de la app
 
   # The following adds the Cupertino Icons font to your application.

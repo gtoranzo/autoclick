@@ -1,7 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.autoclick">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Permisos para la ventana flotante (Overlay) y servicios en primer plano -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -30,7 +28,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Servicio de Accesibilidad para simular toques/clics en pantalla -->
+        <!-- Servicio de Accesibilidad -->
         <service
             android:name="slayer.accessibility.service.flutter_accessibility_service.AccessibilityListener"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
@@ -43,23 +41,21 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <!-- Servicio para la barra flotante (Overlay) -->
+        <!-- Servicio Overlay de flutter_overlay_window -->
         <service
             android:name="flutter.overlay.window.flutter_overlay_window.OverlayService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Floating auto clicker control panel overlay" />
+                android:value="Floating auto clicker control panel" />
         </service>
 
-        <!-- No borrar: usado por Flutter -->
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
 
-    <!-- Consultas necesarias para plugins de Flutter -->
     <queries>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT" />
